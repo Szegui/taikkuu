@@ -16,13 +16,23 @@ export async function POST(req: Request) {
   }
 
   const db = getDb();
+  const [{ failures }] = await db.sql`
+    SELECT COUNT(*)::int AS failures FROM login_failures
+    WHERE email = ${email} AND created_at > NOW() - INTERVAL '15 minutes'
+  `;
+  if (failures >= 10) {
+    return NextResponse.json({ error: "Too many tries. Please wait 15 minutes and try again." }, { status: 429 });
+  }
+
   const rows = await db.sql`SELECT id, email, password_hash, display_name FROM users WHERE email = ${email}`;
   const user = rows[0];
 
   if (!user || !(await verifyPassword(password, user.password_hash))) {
+    await db.sql`INSERT INTO login_failures (email) VALUES (${email})`;
     return NextResponse.json({ error: "Incorrect email or password." }, { status: 401 });
   }
 
+  await db.sql`DELETE FROM login_failures WHERE email = ${email}`;
   const { token, expiresAt } = await createSession(user.id);
   const res = NextResponse.json({
     user: { id: user.id, email: user.email, displayName: user.display_name },

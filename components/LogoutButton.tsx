@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
-export default function LogoutButton() {
+export default function LogoutButton({ className }: { className?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -18,7 +18,7 @@ export default function LogoutButton() {
           router.refresh();
         });
       }}
-      className="rounded-full px-3 py-1.5 text-foreground/80 hover:bg-black/5 disabled:opacity-50"
+      className={className}
     >
       {pending ? "Logging out…" : "Log out"}
     </button>

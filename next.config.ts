@@ -1,7 +1,27 @@
 import type { NextConfig } from "next";
 
+// These addresses are private keys: keep them out of search engines and
+// never pass them on to other sites.
+const privateHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Referrer-Policy", value: "same-origin" },
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  async headers() {
+    return ["/t/:path*", "/my/:path*", "/for/:path*", "/tributes/:path*", "/api/:path*"].map((source) => ({
+      source,
+      headers: privateHeaders,
+    }));
+  },
+  async redirects() {
+    // Pages from the September "message in a bottle" version.
+    return ["/sea", "/write", "/dashboard", "/bottle/:id", "/thread/:id", "/guidelines"].map((source) => ({
+      source,
+      destination: "/",
+      permanent: false,
+    }));
+  },
 };
 
 export default nextConfig;

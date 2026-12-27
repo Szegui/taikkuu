@@ -37,7 +37,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
         setLoading(false);
         return;
       }
-      router.push("/dashboard");
+      router.push(mode === "signup" ? "/tributes/new" : "/tributes");
       router.refresh();
     } catch {
       setError("Something went wrong. Please check your connection and try again.");
@@ -46,46 +46,49 @@ export default function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="paper-card flex flex-col gap-4 rounded-2xl p-6">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       {mode === "signup" && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Display name</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-medium">Your name</span>
+          <span className="text-base text-plum-soft">The people you invite will see this.</span>
           <input
             name="displayName"
             required
             maxLength={80}
-            placeholder="How should people see you? (this stays private on your bottles)"
-            className="rounded-lg border border-line bg-background px-3 py-2 outline-none focus:border-tide"
+            autoComplete="name"
+            className="field"
           />
         </label>
       )}
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5">
         <span className="font-medium">Email</span>
         <input
           name="email"
           type="email"
+          autoComplete="email"
           required
-          className="rounded-lg border border-line bg-background px-3 py-2 outline-none focus:border-tide"
+          className="field"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5">
         <span className="font-medium">Password</span>
         <input
           name="password"
           type="password"
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
           required
           minLength={mode === "signup" ? 8 : undefined}
-          className="rounded-lg border border-line bg-background px-3 py-2 outline-none focus:border-tide"
+          className="field"
         />
         {mode === "signup" && (
-          <span className="text-xs text-muted">At least 8 characters.</span>
+          <span className="text-base text-plum-soft">At least 8 characters.</span>
         )}
       </label>
-      {error && <p className="text-sm text-amber-dark">{error}</p>}
+      {error && <p role="alert" className="font-medium text-pen">{error}</p>}
       <button
         type="submit"
         disabled={loading}
-        className="mt-2 rounded-full bg-ocean px-5 py-2.5 font-medium text-paper hover:bg-ocean-light disabled:opacity-60"
+        className="btn btn-main mt-1"
       >
         {loading ? "Please wait…" : mode === "signup" ? "Create account" : "Log in"}
       </button>

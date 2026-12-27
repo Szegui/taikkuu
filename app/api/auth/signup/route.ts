@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
   }
   if (!displayName || displayName.length > 80) {
-    return NextResponse.json({ error: "Please enter a display name (up to 80 characters)." }, { status: 400 });
+    return NextResponse.json({ error: "Please enter your name (up to 80 characters)." }, { status: 400 });
   }
 
   const db = getDb();
