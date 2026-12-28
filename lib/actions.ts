@@ -4,186 +4,145 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { getSessionUser } from "./auth";
+import { LIMITS } from "./limits";
+import { getContributionByKey, getOwnTribute, isUuid, listContributions } from "./tributes";
 
-const MESSAGE_MAX = 4000;
-const HINT_MAX = 300;
-const NOTE_MAX = 1000;
-const REASON_MAX = 500;
+export type FormState = { error?: string; saved?: boolean };
 
-export async function createBottle(formData: FormData) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
-
-  const message = String(formData.get("message") || "").trim();
-  const recipientHint = String(formData.get("recipientHint") || "").trim();
-
-  if (!message) {
-    throw new Error("Please write your thank-you message.");
-  }
-  if (message.length > MESSAGE_MAX) {
-    throw new Error(`Your message is too long (max ${MESSAGE_MAX} characters).`);
-  }
-  if (recipientHint.length > HINT_MAX) {
-    throw new Error(`The hint is too long (max ${HINT_MAX} characters).`);
-  }
-
-  const db = getDb();
-  await db.sql`
-    INSERT INTO bottles (sender_id, message, recipient_hint)
-    VALUES (${user.id}, ${message}, ${recipientHint})
-  `;
-
-  revalidatePath("/dashboard");
-  revalidatePath("/sea");
-  redirect("/dashboard");
+function text(formData: FormData, name: string) {
+  return String(formData.get(name) ?? "").trim();
 }
 
-export async function createClaim(formData: FormData) {
+async function requireUser() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-
-  const bottleId = String(formData.get("bottleId") || "");
-  const note = String(formData.get("note") || "").trim();
-
-  if (!bottleId) throw new Error("Missing bottle.");
-  if (!note) throw new Error("Please explain why you think this bottle is for you.");
-  if (note.length > NOTE_MAX) {
-    throw new Error(`Your note is too long (max ${NOTE_MAX} characters).`);
-  }
-
-  const db = getDb();
-  const [bottle] = await db.sql`
-    SELECT id, sender_id, status FROM bottles WHERE id = ${bottleId}
-  `;
-  if (!bottle || bottle.status !== "floating") {
-    throw new Error("This bottle is no longer available to claim.");
-  }
-  if (bottle.sender_id === user.id) {
-    throw new Error("You can't claim your own bottle.");
-  }
-
-  const existing = await db.sql`
-    SELECT id FROM claims WHERE bottle_id = ${bottleId} AND claimant_id = ${user.id}
-  `;
-  if (existing.length > 0) {
-    redirect(`/bottle/${bottleId}`);
-  }
-
-  await db.sql`
-    INSERT INTO claims (bottle_id, claimant_id, note)
-    VALUES (${bottleId}, ${user.id}, ${note})
-  `;
-
-  revalidatePath(`/bottle/${bottleId}`);
-  redirect(`/bottle/${bottleId}`);
+  return user;
 }
 
-export async function acceptClaim(formData: FormData) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
-
-  const claimId = String(formData.get("claimId") || "");
-
-  const db = getDb();
-  const [claim] = await db.sql`
-    SELECT c.id, c.bottle_id, c.claimant_id, c.status, b.sender_id, b.status AS bottle_status
-    FROM claims c
-    JOIN bottles b ON b.id = c.bottle_id
-    WHERE c.id = ${claimId}
-  `;
-
-  if (!claim || claim.sender_id !== user.id) {
-    throw new Error("You can't act on this claim.");
-  }
-  if (claim.bottle_status !== "floating" || claim.status !== "pending") {
-    throw new Error("This claim can no longer be accepted.");
-  }
-
-  const [thread] = await db.sql`
-    INSERT INTO threads (bottle_id, claim_id, sender_id, claimant_id)
-    VALUES (${claim.bottle_id}, ${claim.id}, ${claim.sender_id}, ${claim.claimant_id})
-    RETURNING id
-  `;
-
-  await db.sql`UPDATE claims SET status = 'accepted' WHERE id = ${claim.id}`;
-  await db.sql`
-    UPDATE claims SET status = 'declined'
-    WHERE bottle_id = ${claim.bottle_id} AND id != ${claim.id} AND status = 'pending'
-  `;
-  await db.sql`UPDATE bottles SET status = 'matched' WHERE id = ${claim.bottle_id}`;
-
-  revalidatePath("/dashboard");
-  revalidatePath("/sea");
-  redirect(`/thread/${thread.id}`);
+async function requireTribute(formData: FormData) {
+  const user = await requireUser();
+  const tribute = await getOwnTribute(text(formData, "tributeId"), user.id);
+  if (!tribute) redirect("/tributes");
+  return tribute;
 }
 
-export async function declineClaim(formData: FormData) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
-
-  const claimId = String(formData.get("claimId") || "");
-
-  const db = getDb();
-  const [claim] = await db.sql`
-    SELECT c.id, b.sender_id
-    FROM claims c
-    JOIN bottles b ON b.id = c.bottle_id
-    WHERE c.id = ${claimId}
-  `;
-  if (!claim || claim.sender_id !== user.id) {
-    throw new Error("You can't act on this claim.");
-  }
-
-  await db.sql`UPDATE claims SET status = 'declined' WHERE id = ${claim.id}`;
-  revalidatePath("/dashboard");
+function isDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-export async function sendMessage(formData: FormData) {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
+/** Only people who are invited to add something need these. */
+export async function updateOccasion(_: FormState, formData: FormData): Promise<FormState> {
+  const tribute = await requireTribute(formData);
+  const occasion = text(formData, "occasion");
+  const giveOn = text(formData, "giveOn");
+  if (occasion.length > LIMITS.occasion) return { error: `Please keep the occasion under ${LIMITS.occasion} characters.` };
+  if (giveOn && !isDate(giveOn)) return { error: "Please pick a valid date, or leave it empty." };
 
-  const threadId = String(formData.get("threadId") || "");
-  const body = String(formData.get("body") || "").trim();
-
-  if (!body) return;
-  if (body.length > MESSAGE_MAX) {
-    throw new Error(`Your message is too long (max ${MESSAGE_MAX} characters).`);
-  }
-
-  const db = getDb();
-  const [thread] = await db.sql`
-    SELECT id, sender_id, claimant_id FROM threads WHERE id = ${threadId}
+  await getDb().sql`
+    UPDATE tributes SET occasion = ${occasion}, give_on = ${giveOn || null} WHERE id = ${tribute.id}
   `;
-  if (!thread || (thread.sender_id !== user.id && thread.claimant_id !== user.id)) {
-    throw new Error("You don't have access to this conversation.");
-  }
-
-  await db.sql`
-    INSERT INTO messages (thread_id, sender_id, body)
-    VALUES (${threadId}, ${user.id}, ${body})
-  `;
-
-  revalidatePath(`/thread/${threadId}`);
+  revalidatePath(`/tributes/${tribute.id}`);
+  return { saved: true };
 }
 
-export async function reportBottle(formData: FormData) {
-  const user = await getSessionUser();
+export async function deleteTribute(formData: FormData) {
+  const tribute = await requireTribute(formData);
+  await getDb().sql`DELETE FROM tributes WHERE id = ${tribute.id}`;
+  redirect("/tributes");
+}
 
-  const bottleId = String(formData.get("bottleId") || "");
-  const reason = String(formData.get("reason") || "").trim().slice(0, REASON_MAX);
+export async function setContributionStatus(formData: FormData) {
+  const tribute = await requireTribute(formData);
+  const id = text(formData, "contributionId");
+  const status = text(formData, "status");
+  if (!isUuid(id) || !["included", "left_out"].includes(status)) return;
 
-  if (!bottleId) throw new Error("Missing bottle.");
-
-  const db = getDb();
-  await db.sql`
-    INSERT INTO reports (bottle_id, reporter_id, reason)
-    VALUES (${bottleId}, ${user?.id ?? null}, ${reason})
+  await getDb().sql`
+    UPDATE contributions SET status = ${status} WHERE id = ${id} AND tribute_id = ${tribute.id} AND NOT by_organiser
   `;
-  await db.sql`
-    UPDATE bottles SET status = 'reported' WHERE id = ${bottleId} AND status = 'floating'
-  `;
+  revalidatePath(`/tributes/${tribute.id}`);
+}
 
-  revalidatePath("/sea");
-  revalidatePath(`/bottle/${bottleId}`);
-  redirect("/sea?reported=1");
+export async function moveContribution(formData: FormData) {
+  const tribute = await requireTribute(formData);
+  const id = text(formData, "contributionId");
+  const step = text(formData, "direction") === "up" ? -1 : 1;
+
+  const all = await listContributions(tribute.id);
+  const included = all.filter((c) => c.status === "included" && !c.by_organiser).map((c) => c.id);
+  const from = included.indexOf(id);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= included.length) return;
+  [included[from], included[to]] = [included[to], included[from]];
+
+  await getDb().pool.query(
+    `UPDATE contributions c SET position = o.position
+     FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, position)
+     WHERE c.id = o.id AND c.tribute_id = $2`,
+    [included, tribute.id],
+  );
+  revalidatePath(`/tributes/${tribute.id}`);
+}
+
+export async function giveTribute(formData: FormData) {
+  const tribute = await requireTribute(formData);
+  await getDb().sql`
+    UPDATE tributes SET given_at = NOW()
+    WHERE id = ${tribute.id} AND given_at IS NULL
+      AND EXISTS (SELECT 1 FROM contributions WHERE tribute_id = ${tribute.id} AND status = 'included')
+  `;
+  revalidatePath(`/tributes/${tribute.id}`);
+}
+
+export async function takeBackTribute(formData: FormData) {
+  const tribute = await requireTribute(formData);
+  await getDb().sql`UPDATE tributes SET given_at = NULL WHERE id = ${tribute.id}`;
+  revalidatePath(`/tributes/${tribute.id}`);
+}
+
+export async function updateName(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const name = text(formData, "name");
+  if (!name || name.length > LIMITS.name) return { error: `Please enter a name of up to ${LIMITS.name} characters.` };
+  await getDb().sql`UPDATE users SET display_name = ${name} WHERE id = ${user.id}`;
+  revalidatePath("/account");
+  return { saved: true };
+}
+
+export async function deleteAccount() {
+  const user = await requireUser();
+  await getDb().sql`DELETE FROM users WHERE id = ${user.id}`;
+  redirect("/");
+}
+
+/** Contributors have no account: their private link is what lets them change their words. */
+export async function updateContribution(_: FormState, formData: FormData): Promise<FormState> {
+  const contribution = await getContributionByKey(text(formData, "key"));
+  if (!contribution) return { error: "We couldn’t find your message. It may have been deleted." };
+
+  const texts = formData.getAll("text").map((t) => String(t).trim());
+  if (texts.some((t) => t.length > LIMITS.answer)) {
+    return { error: `Please keep each answer under ${LIMITS.answer} characters.` };
+  }
+  const answers = contribution.answers
+    .map((a, i) => ({ prompt: a.prompt, text: texts[i] ?? a.text }))
+    .filter((a) => a.text);
+  if (answers.length === 0 && !contribution.voice_id) {
+    return { error: "Please leave at least a few words, or delete your message below." };
+  }
+
+  // Changed words go back to the organiser: nothing reaches the recipient unread.
+  await getDb().sql`
+    UPDATE contributions SET answers = ${JSON.stringify(answers)}::jsonb, status = 'waiting'
+    WHERE id = ${contribution.id}
+  `;
+  revalidatePath(`/my/${text(formData, "key")}`);
+  return { saved: true };
+}
+
+export async function deleteContribution(formData: FormData) {
+  await getDb().sql`DELETE FROM contributions WHERE edit_token = ${text(formData, "key")}`;
+  redirect("/my/deleted");
 }

@@ -4,51 +4,29 @@ import LogoutButton from "./LogoutButton";
 
 export default async function Header() {
   const user = await getSessionUser();
+  const item = "inline-flex min-h-11 items-center rounded px-2.5 hover:bg-plum/10 sm:px-3";
 
   return (
-    <header className="border-b border-line bg-paper/80 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-        <Link href="/" className="font-display text-xl tracking-tight text-ocean">
+    <header className="no-print bg-marigold">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
+        <Link href="/" className="font-display text-2xl">
           taikkuu
         </Link>
-        <nav className="flex items-center gap-1 text-sm sm:gap-2">
-          <Link
-            href="/sea"
-            className="rounded-full px-3 py-1.5 text-foreground/80 hover:bg-black/5"
-          >
-            The sea
-          </Link>
-          <Link
-            href="/write"
-            className="rounded-full px-3 py-1.5 text-foreground/80 hover:bg-black/5"
-          >
-            Write a thank you
-          </Link>
+        <nav className="flex items-center font-medium">
           {user ? (
             <>
-              <Link
-                href="/dashboard"
-                className="rounded-full px-3 py-1.5 text-foreground/80 hover:bg-black/5"
-              >
-                My bottles
+              <Link href="/tributes" className={item}>
+                My letters
               </Link>
-              <LogoutButton />
+              <Link href="/account" className={item}>
+                Account
+              </Link>
+              <LogoutButton className={item} />
             </>
           ) : (
-            <>
-              <Link
-                href="/login"
-                className="rounded-full px-3 py-1.5 text-foreground/80 hover:bg-black/5"
-              >
-                Log in
-              </Link>
-              <Link
-                href="/signup"
-                className="rounded-full bg-ocean px-3.5 py-1.5 text-paper hover:bg-ocean-light"
-              >
-                Sign up
-              </Link>
-            </>
+            <Link href="/login" className={item}>
+              Sign in
+            </Link>
           )}
         </nav>
       </div>

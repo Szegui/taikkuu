@@ -1,43 +1,29 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Fraunces } from "next/font/google";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import { Familjen_Grotesk, Newsreader, Reenie_Beanie, Young_Serif } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const familjen = Familjen_Grotesk({ variable: "--font-familjen", subsets: ["latin", "latin-ext"] });
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin", "latin-ext"],
   style: ["normal", "italic"],
 });
+const youngSerif = Young_Serif({ variable: "--font-young-serif", subsets: ["latin", "latin-ext"], weight: "400" });
+const reenie = Reenie_Beanie({ variable: "--font-reenie", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "Taikkuu — say thank you, even from a distance",
+  title: { default: "Taikkuu: say it while they can read it", template: "%s | Taikkuu" },
   description:
-    "Taikkuu lets you send a thank-you message to someone you don't have a way to reach — a former teacher, a stranger, anyone. Like a message in a bottle: connection only happens if they agree too.",
+    "The nicest things we say about people often wait for the eulogy. Write yours now, to someone who can still read it.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${familjen.variable} ${newsreader.variable} ${youngSerif.variable} ${reenie.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <Header />
-        <main className="flex-1">{children}</main>
-        <Footer />
-      </body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }
