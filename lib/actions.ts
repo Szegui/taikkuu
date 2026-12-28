@@ -138,6 +138,21 @@ export async function takeBackTribute(formData: FormData) {
   revalidatePath(`/tributes/${tribute.id}`);
 }
 
+export async function updateName(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const name = text(formData, "name");
+  if (!name || name.length > LIMITS.name) return { error: `Please enter a name of up to ${LIMITS.name} characters.` };
+  await getDb().sql`UPDATE users SET display_name = ${name} WHERE id = ${user.id}`;
+  revalidatePath("/account");
+  return { saved: true };
+}
+
+export async function deleteAccount() {
+  const user = await requireUser();
+  await getDb().sql`DELETE FROM users WHERE id = ${user.id}`;
+  redirect("/");
+}
+
 /** Contributors have no account: their private link is what lets them change their words. */
 export async function updateContribution(_: FormState, formData: FormData): Promise<FormState> {
   const contribution = await getContributionByKey(text(formData, "key"));

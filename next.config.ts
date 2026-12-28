@@ -15,12 +15,15 @@ const nextConfig: NextConfig = {
     }));
   },
   async redirects() {
-    // Pages from the September "message in a bottle" version.
-    return ["/sea", "/write", "/dashboard", "/bottle/:id", "/thread/:id", "/guidelines"].map((source) => ({
-      source,
-      destination: "/",
-      permanent: false,
-    }));
+    return [
+      { source: "/signup", destination: "/login", permanent: false },
+      // Pages from the September "message in a bottle" version.
+      ...["/sea", "/write", "/dashboard", "/bottle/:id", "/thread/:id", "/guidelines"].map((source) => ({
+        source,
+        destination: "/",
+        permanent: false,
+      })),
+    ];
   },
 };
 

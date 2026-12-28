@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import ActionForm from "@/components/ActionForm";
@@ -15,16 +14,10 @@ import {
   updateTribute,
 } from "@/lib/actions";
 import { getSessionUser } from "@/lib/auth";
+import { siteOrigin } from "@/lib/origin";
 import { formatDate, getOwnTribute, listContributions, type Contribution, type Tribute } from "@/lib/tributes";
 
 export const metadata: Metadata = { title: "Organise a eulogy" };
-
-async function siteOrigin() {
-  const h = await headers();
-  const host = h.get("host") ?? "";
-  const proto = h.get("x-forwarded-proto")?.split(",")[0] ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 function invitation(tribute: Tribute, link: string) {
   const occasion = tribute.occasion ? ` (${tribute.occasion})` : "";

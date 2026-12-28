@@ -8,7 +8,7 @@ import { getSessionUser } from "@/lib/auth";
 export const metadata: Metadata = { title: "Start a living eulogy" };
 
 export default async function NewTributePage() {
-  if (!(await getSessionUser())) redirect("/signup");
+  if (!(await getSessionUser())) redirect("/login?to=new");
 
   return (
     <div className="mx-auto max-w-xl px-4 py-14">

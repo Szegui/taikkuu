@@ -18,17 +18,15 @@ export default async function Header() {
               <Link href="/tributes" className={item}>
                 My eulogies
               </Link>
+              <Link href="/account" className={item}>
+                Account
+              </Link>
               <LogoutButton className={item} />
             </>
           ) : (
-            <>
-              <Link href="/login" className={item}>
-                Log in
-              </Link>
-              <Link href="/signup" className={item}>
-                Sign up
-              </Link>
-            </>
+            <Link href="/login" className={item}>
+              Sign in
+            </Link>
           )}
         </nav>
       </div>
