@@ -9,7 +9,7 @@ function toChunks(text: string) {
   return text.match(/[^.!?\n]+[.!?]*[”"’']*\s*|\n+/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
 }
 
-export default function EulogyControls({ items }: { items: SpokenItem[] }) {
+export default function LetterControls({ items }: { items: SpokenItem[] }) {
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState("");
   const run = useRef(0);

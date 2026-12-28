@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import CopyBox from "@/components/CopyBox";
+import PhotoPicker from "@/components/PhotoPicker";
 import VoiceRecorder from "@/components/VoiceRecorder";
 import { LIMITS } from "@/lib/limits";
-import { shrinkPhoto } from "@/lib/photo";
 import type { Prompt } from "@/lib/prompts";
 
 type Draft = { authorName: string; relation: string; answers: Record<string, string> };
@@ -23,7 +23,7 @@ export default function ContributeForm({
   const draftKey = `taikkuu-draft-${token}`;
   const [draft, setDraft] = useState<Draft>({ authorName: "", relation: "", answers: {} });
   const [open, setOpen] = useState<string[]>([]);
-  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
   const [voice, setVoice] = useState<Blob | null>(null);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState("");
@@ -64,18 +64,6 @@ export default function ContributeForm({
     boxes.current[prompt.id]?.focus();
   }
 
-  async function pickPhoto(file: File | undefined) {
-    if (!file) return;
-    setError("");
-    try {
-      const blob = await shrinkPhoto(file);
-      if (photo) URL.revokeObjectURL(photo.url);
-      setPhoto({ blob, url: URL.createObjectURL(blob) });
-    } catch {
-      setError("We couldn’t open that photo. Please try another one.");
-    }
-  }
-
   async function send(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -92,7 +80,7 @@ export default function ContributeForm({
     form.set("authorName", draft.authorName);
     form.set("relation", draft.relation);
     for (const a of answers) form.set(`answer-${a.id}`, a.text);
-    if (photo) form.set("photo", photo.blob, "photo.jpg");
+    if (photo) form.set("photo", photo, "photo.jpg");
     if (voice) form.set("voice", voice, "voice");
 
     setSending(true);
@@ -120,7 +108,7 @@ export default function ContributeForm({
       <div>
         <h2 className="font-display text-3xl">Thank you. {organiser} has your message.</h2>
         <p className="mt-3 text-lg">
-          {name} will get to hear something most people never do. If you want to change or delete what you wrote, keep
+          {name} will get to read something most people never do. If you want to change or delete what you wrote, keep
           this private link:
         </p>
         <div className="mt-6">
@@ -190,29 +178,7 @@ export default function ContributeForm({
       <section>
         <h2 className="font-display text-2xl">Add a photo</h2>
         <p className="mt-1 mb-4 text-plum-soft">Optional. One of the two of you is lovely.</p>
-        {photo && (
-          // eslint-disable-next-line @next/next/no-img-element -- local preview
-          <img src={photo.url} alt="Your chosen photo" className="mb-4 max-h-64 rounded" />
-        )}
-        <div className="flex flex-wrap gap-3">
-          <label className="btn btn-quiet focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-pen">
-            {photo ? "Choose a different photo" : "Choose a photo"}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => {
-                pickPhoto(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          {photo && (
-            <button type="button" className="btn btn-quiet" onClick={() => setPhoto(null)}>
-              Remove photo
-            </button>
-          )}
-        </div>
+        <PhotoPicker onChange={setPhoto} />
       </section>
 
       <section className="flex flex-col gap-5">

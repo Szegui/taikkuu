@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
-import { formatDate, listTributes } from "@/lib/tributes";
+import { listTributes } from "@/lib/tributes";
 
-export const metadata: Metadata = { title: "My eulogies" };
+export const metadata: Metadata = { title: "My letters" };
 
 export default async function TributesPage() {
   const user = await getSessionUser();
@@ -14,19 +14,19 @@ export default async function TributesPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-14">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-4xl">My eulogies</h1>
+        <h1 className="font-display text-4xl">My letters</h1>
         {tributes.length > 0 && (
           <Link href="/tributes/new" className="btn btn-main">
-            Start another
+            Write another
           </Link>
         )}
       </div>
 
       {tributes.length === 0 ? (
         <div className="mt-8 rounded-lg bg-mist p-8">
-          <p className="text-lg">Think of someone whose eulogy you’d know how to begin. Start there.</p>
+          <p className="text-lg">Think of someone you’d have a lot to say about. Tell them.</p>
           <Link href="/tributes/new" className="btn btn-main mt-5">
-            Start a living eulogy
+            Write to someone
           </Link>
         </div>
       ) : (
@@ -37,10 +37,8 @@ export default async function TributesPage() {
                 <span className="font-display text-2xl">{t.recipient_name}</span>
                 <span className="mt-1 block text-plum-soft">
                   {[
-                    t.occasion,
-                    t.give_on && formatDate(t.give_on),
-                    t.given_at ? "Given" : `${t.included} ready`,
-                    t.waiting > 0 && `${t.waiting} to read`,
+                    t.given_at ? "Link is on" : "Only you can see it",
+                    t.waiting > 0 && `${t.waiting} new ${t.waiting === 1 ? "message" : "messages"} to read`,
                   ]
                     .filter(Boolean)
                     .join(", ")}

@@ -28,7 +28,7 @@ export default async function LoginPage({
     <div className="mx-auto max-w-md px-4 py-14">
       <h1 className="font-display text-4xl">{to === "new" ? "First, sign in" : "Sign in"}</h1>
       <p className="mt-3 text-plum-soft">
-        This keeps your eulogies private to you. The people you invite don’t need to sign in.
+        This keeps your letters private to you. The person you write to doesn’t need to sign in.
       </p>
       {message && (
         <p role="alert" className="mt-6 font-medium text-pen">

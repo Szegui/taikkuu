@@ -19,7 +19,7 @@ export default async function AccountPage() {
         <ActionForm action={updateName} submitLabel="Save name" savedMessage="Saved">
           <label className="flex flex-col gap-1.5">
             <span className="font-semibold">Your name</span>
-            <span className="text-base text-plum-soft">The people you invite see this.</span>
+            <span className="text-base text-plum-soft">Your letters are signed with it unless you change the signature.</span>
             <input name="name" required maxLength={LIMITS.name} defaultValue={user.display_name} className="field" />
           </label>
         </ActionForm>
@@ -27,7 +27,7 @@ export default async function AccountPage() {
       <details className="mt-14 border-t border-rule pt-6">
         <summary className="cursor-pointer text-lg font-semibold">Delete my account</summary>
         <p className="mt-4">
-          This removes your account and every eulogy you organise, with all the messages, photos and recordings in them.
+          This removes your account and every letter you wrote, with the photos, recordings and other people’s messages in them.
           It can’t be undone.
         </p>
         <form action={deleteAccount} className="mt-4">

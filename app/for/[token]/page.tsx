@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Eulogy from "@/components/Eulogy";
+import Letter from "@/components/Letter";
 import { getTributeByGift, listContributions } from "@/lib/tributes";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Something for you",
-  description: "Words from people who care about you.",
+  description: "Someone wrote this for you.",
   robots: { index: false, follow: false },
 };
 
@@ -25,7 +25,7 @@ export default async function GiftPage({ params }: { params: Promise<{ token: st
   }
   return (
     <main>
-      <Eulogy tribute={tribute} contributions={await listContributions(tribute.id)} access={`?gift=${token}`} />
+      <Letter tribute={tribute} contributions={await listContributions(tribute.id)} access={`?gift=${token}`} />
     </main>
   );
 }

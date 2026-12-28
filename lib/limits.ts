@@ -1,8 +1,8 @@
 export const LIMITS = {
   name: 80,
   occasion: 120,
-  opening: 3000,
   answer: 5000,
+  letter: 20_000,
   contributionsPerTribute: 200,
   tributesPerOrganiser: 50,
   /** Netlify accepts about 4.5 MB of files per request, photo and voice together. */

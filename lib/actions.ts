@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { getSessionUser } from "./auth";
 import { LIMITS } from "./limits";
-import { getContributionByKey, getOwnTribute, isUuid, listContributions, newToken } from "./tributes";
+import { getContributionByKey, getOwnTribute, isUuid, listContributions } from "./tributes";
 
 export type FormState = { error?: string; saved?: boolean };
 
@@ -26,58 +26,22 @@ async function requireTribute(formData: FormData) {
   return tribute;
 }
 
-function readDetails(formData: FormData) {
-  const recipientName = text(formData, "recipientName");
-  const occasion = text(formData, "occasion");
-  const giveOn = text(formData, "giveOn");
-  const opening = text(formData, "opening");
-
-  let error: string | undefined;
-  if (!recipientName) error = "Please enter the name of the person this is for.";
-  else if (recipientName.length > LIMITS.name) error = `Please keep the name under ${LIMITS.name} characters.`;
-  else if (occasion.length > LIMITS.occasion) error = `Please keep the occasion under ${LIMITS.occasion} characters.`;
-  else if (opening.length > LIMITS.opening) error = `Please keep your opening words under ${LIMITS.opening} characters.`;
-  else if (giveOn && !isDate(giveOn)) error = "Please pick a valid date, or leave it empty.";
-
-  return { recipientName, occasion, giveOn: giveOn || null, opening, error };
-}
-
 function isDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-export async function createTribute(_: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
-  const d = readDetails(formData);
-  if (d.error) return { error: d.error };
-
-  const db = getDb();
-  const [{ count }] = await db.sql`
-    SELECT COUNT(*)::int AS count FROM tributes WHERE organiser_id = ${user.id}
-  `;
-  if (count >= LIMITS.tributesPerOrganiser) {
-    return { error: "You’ve reached the number of eulogies one account can hold." };
-  }
-
-  const [tribute] = await db.sql`
-    INSERT INTO tributes (organiser_id, recipient_name, occasion, give_on, opening, invite_token, gift_token)
-    VALUES (${user.id}, ${d.recipientName}, ${d.occasion}, ${d.giveOn}, ${d.opening}, ${newToken()}, ${newToken()})
-    RETURNING id
-  `;
-  redirect(`/tributes/${tribute.id}`);
-}
-
-export async function updateTribute(_: FormState, formData: FormData): Promise<FormState> {
+/** Only people who are invited to add something need these. */
+export async function updateOccasion(_: FormState, formData: FormData): Promise<FormState> {
   const tribute = await requireTribute(formData);
-  const d = readDetails(formData);
-  if (d.error) return { error: d.error };
+  const occasion = text(formData, "occasion");
+  const giveOn = text(formData, "giveOn");
+  if (occasion.length > LIMITS.occasion) return { error: `Please keep the occasion under ${LIMITS.occasion} characters.` };
+  if (giveOn && !isDate(giveOn)) return { error: "Please pick a valid date, or leave it empty." };
 
   await getDb().sql`
-    UPDATE tributes
-    SET recipient_name = ${d.recipientName}, occasion = ${d.occasion}, give_on = ${d.giveOn}, opening = ${d.opening}
-    WHERE id = ${tribute.id}
+    UPDATE tributes SET occasion = ${occasion}, give_on = ${giveOn || null} WHERE id = ${tribute.id}
   `;
   revalidatePath(`/tributes/${tribute.id}`);
   return { saved: true };
@@ -96,7 +60,7 @@ export async function setContributionStatus(formData: FormData) {
   if (!isUuid(id) || !["included", "left_out"].includes(status)) return;
 
   await getDb().sql`
-    UPDATE contributions SET status = ${status} WHERE id = ${id} AND tribute_id = ${tribute.id}
+    UPDATE contributions SET status = ${status} WHERE id = ${id} AND tribute_id = ${tribute.id} AND NOT by_organiser
   `;
   revalidatePath(`/tributes/${tribute.id}`);
 }
@@ -107,7 +71,7 @@ export async function moveContribution(formData: FormData) {
   const step = text(formData, "direction") === "up" ? -1 : 1;
 
   const all = await listContributions(tribute.id);
-  const included = all.filter((c) => c.status === "included").map((c) => c.id);
+  const included = all.filter((c) => c.status === "included" && !c.by_organiser).map((c) => c.id);
   const from = included.indexOf(id);
   const to = from + step;
   if (from < 0 || to < 0 || to >= included.length) return;

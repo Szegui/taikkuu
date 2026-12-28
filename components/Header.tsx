@@ -16,7 +16,7 @@ export default async function Header() {
           {user ? (
             <>
               <Link href="/tributes" className={item}>
-                My eulogies
+                My letters
               </Link>
               <Link href="/account" className={item}>
                 Account

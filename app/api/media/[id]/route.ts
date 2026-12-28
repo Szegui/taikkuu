@@ -5,7 +5,7 @@ import { isUuid } from "@/lib/tributes";
 /**
  * Photos and recordings are as private as the words. A file is served to the
  * organiser, to its contributor (?my=), or to someone holding the gift link
- * once the eulogy is given and the message is included (?gift=).
+ * once the letter is shared and the message is included (?gift=).
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -1,6 +1,6 @@
 export type Prompt = { id: string; question: string; starter: string };
 
-/** The guided questions, worded for the person the eulogy is about. */
+/** The guided questions, worded for the person they are about. */
 export function promptsFor(name: string): Prompt[] {
   return [
     {

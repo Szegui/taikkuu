@@ -12,9 +12,9 @@ const youngSerif = Young_Serif({ variable: "--font-young-serif", subsets: ["lati
 const reenie = Reenie_Beanie({ variable: "--font-reenie", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: { default: "Taikkuu: a eulogy for someone still here", template: "%s | Taikkuu" },
+  title: { default: "Taikkuu: say it while they can read it", template: "%s | Taikkuu" },
   description:
-    "Gather the words people would say about someone, and give them while that person is here to hear them.",
+    "The nicest things we say about people often wait for the eulogy. Write yours now, to someone who can still read it.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
