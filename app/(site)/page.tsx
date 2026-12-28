@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { promptsFor } from "@/lib/prompts";
+import { guideFor } from "@/lib/guide";
 
 export default function Home() {
   return (
@@ -56,13 +56,13 @@ export default function Home() {
 
       <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-8">
         <div className="rounded-lg bg-mist px-6 py-12 sm:px-14">
-          <h2 className="font-display text-3xl">If you don’t know how to start</h2>
+          <h2 className="font-display text-3xl">We’ll help you write it</h2>
           <p className="mt-3 max-w-prose text-plum-soft">
-            Pick one of these, and the first words are written for you.
+            Answer a few short questions, one at a time, and your answers become the letter.
           </p>
           <ul className="mt-8 grid gap-x-12 gap-y-6 font-read text-2xl leading-snug italic sm:grid-cols-2">
-            {promptsFor("Grandma")
-              .slice(0, 4)
+            {guideFor("Grandma")
+              .slice(1, 5)
               .map((p) => (
                 <li key={p.id}>{p.question}</li>
               ))}

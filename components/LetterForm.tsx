@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import PhotoPicker from "@/components/PhotoPicker";
 import VoiceRecorder from "@/components/VoiceRecorder";
+import WritingGuide from "@/components/WritingGuide";
+import { guideFor } from "@/lib/guide";
 import { LIMITS } from "@/lib/limits";
-import { promptsFor } from "@/lib/prompts";
 
 const DRAFT_KEY = "taikkuu-draft-letter";
 
@@ -25,7 +26,10 @@ export default function LetterForm({ userName, saved }: { userName: string; save
     recipientName: saved?.recipientName ?? "",
     signature: saved?.signature ?? userName,
     text: saved?.text ?? "",
+    guide: {} as Record<string, string>,
   });
+  const [guiding, setGuiding] = useState(false);
+  const [assembled, setAssembled] = useState(false);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [voice, setVoice] = useState<Blob | null>(null);
   const [keepPhoto, setKeepPhoto] = useState(!!saved?.photoId);
@@ -44,7 +48,7 @@ export default function LetterForm({ userName, saved }: { userName: string; save
     try {
       const draft = localStorage.getItem(DRAFT_KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (draft) setWords(JSON.parse(draft));
+      if (draft) setWords((w) => ({ ...w, ...JSON.parse(draft) }));
     } catch {
       // Private browsing or a damaged draft: start fresh.
     }
@@ -61,18 +65,17 @@ export default function LetterForm({ userName, saved }: { userName: string; save
     }
   }
 
-  function addStarter(starter: string) {
+  function finishGuide(fromGuide: string) {
     const before = words.text.trimEnd();
-    change({ text: before ? `${before}\n\n${starter}` : starter });
-    requestAnimationFrame(() => {
-      const box = letter.current;
-      box?.focus();
-      box?.setSelectionRange(box.value.length, box.value.length);
-    });
+    change({ text: before ? `${before}\n\n${fromGuide}` : fromGuide, guide: {} });
+    setGuiding(false);
+    setAssembled(true);
+    requestAnimationFrame(() => letter.current?.focus());
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (guiding) return;
     setError("");
     if (!words.text.trim() && !voice && !keepVoice) {
       setError("Please write a few words or record your voice.");
@@ -122,85 +125,100 @@ export default function LetterForm({ userName, saved }: { userName: string; save
         />
       </label>
 
-      <section>
-        <label className="flex flex-col gap-1.5">
-          <span className="font-display text-2xl">What do you want {name || "them"} to know?</span>
-          <span className="text-plum-soft">A few honest sentences are plenty. Write the way you talk.</span>
-          <textarea
-            ref={letter}
-            rows={11}
-            maxLength={LIMITS.letter}
-            value={words.text}
-            onChange={(e) => change({ text: e.target.value })}
-            className="field mt-2 font-read text-xl leading-relaxed"
-          />
-        </label>
-        <h3 className="mt-6 font-semibold">Stuck? Pick a question and we’ll start the sentence.</h3>
-        <ul className="mt-2 divide-y divide-rule border-y border-rule">
-          {promptsFor(name || "this person")
-            .filter((p) => p.starter)
-            .map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => addStarter(p.starter)}
-                  className="min-h-11 w-full cursor-pointer py-3 text-left font-read text-lg leading-snug hover:text-pen"
-                >
-                  {p.question}
-                </button>
-              </li>
-            ))}
-        </ul>
-      </section>
-
-      <section>
-        <h2 className="font-display text-2xl">Say it out loud</h2>
-        <p className="mt-1 mb-4 text-plum-soft">Optional, up to 3 minutes. {name || "They"} will hear your real voice.</p>
-        {saved?.voiceId && keepVoice ? (
-          <div className="flex flex-col items-start gap-3">
-            <audio controls src={`/api/media/${saved.voiceId}`} aria-label="Your recording" className="w-full max-w-md" />
-            <button type="button" className="btn btn-quiet" onClick={() => setKeepVoice(false)}>
-              Remove and record again
-            </button>
-          </div>
-        ) : (
-          <VoiceRecorder onChange={setVoice} onRecording={setRecording} />
-        )}
-      </section>
-
-      <section>
-        <h2 className="font-display text-2xl">Add a photo</h2>
-        <p className="mt-1 mb-4 text-plum-soft">Optional. One of the two of you is lovely.</p>
-        <PhotoPicker
-          onChange={setPhoto}
-          saved={saved?.photoId && keepPhoto ? `/api/media/${saved.photoId}` : undefined}
-          onRemoveSaved={() => setKeepPhoto(false)}
+      {guiding ? (
+        <WritingGuide
+          steps={guideFor(name || "this person")}
+          answers={words.guide}
+          onAnswer={(id, text) => change({ guide: { ...words.guide, [id]: text } })}
+          onFinish={finishGuide}
+          onClose={() => setGuiding(false)}
         />
-      </section>
+      ) : (
+        <section>
+          <div className="mb-8 rounded-lg bg-marigold-soft p-5 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
+            {assembled ? (
+              <p role="status">
+                <strong>Here’s your letter, in your own words.</strong> Read it out loud once. Smooth the joins, and cut
+                anything that doesn’t sound like you.
+              </p>
+            ) : (
+              <>
+                <p>
+                  <strong>Not sure what to say?</strong> Answer a few short questions, one at a time. Your answers become
+                  the letter.
+                </p>
+                <button type="button" onClick={() => setGuiding(true)} className="btn btn-main mt-4 shrink-0 sm:mt-0">
+                  {Object.values(words.guide).some(Boolean) ? "Continue the guide" : "Guide me"}
+                </button>
+              </>
+            )}
+          </div>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-display text-2xl">What do you want {name || "them"} to know?</span>
+            <span className="text-plum-soft">A few honest sentences are plenty. Write the way you talk.</span>
+            <textarea
+              ref={letter}
+              rows={11}
+              maxLength={LIMITS.letter}
+              value={words.text}
+              onChange={(e) => change({ text: e.target.value })}
+              className="field mt-2 font-read text-xl leading-relaxed"
+            />
+          </label>
+        </section>
+      )}
 
-      <section className="flex flex-col gap-5">
-        <label className="flex flex-col gap-1.5">
-          <span className="font-display text-2xl">Sign it</span>
-          <input
-            required
-            maxLength={LIMITS.name}
-            value={words.signature}
-            onChange={(e) => change({ signature: e.target.value })}
-            className="field"
+      {/* Hidden rather than removed, so a recording or photo isn't lost while the guide is open. */}
+      <div className={guiding ? "hidden" : "flex flex-col gap-10"}>
+        <section>
+          <h2 className="font-display text-2xl">Say it out loud</h2>
+          <p className="mt-1 mb-4 text-plum-soft">Optional, up to 3 minutes. {name || "They"} will hear your real voice.</p>
+          {saved?.voiceId && keepVoice ? (
+            <div className="flex flex-col items-start gap-3">
+              <audio controls src={`/api/media/${saved.voiceId}`} aria-label="Your recording" className="w-full max-w-md" />
+              <button type="button" className="btn btn-quiet" onClick={() => setKeepVoice(false)}>
+                Remove and record again
+              </button>
+            </div>
+          ) : (
+            <VoiceRecorder onChange={setVoice} onRecording={setRecording} />
+          )}
+        </section>
+
+        <section>
+          <h2 className="font-display text-2xl">Add a photo</h2>
+          <p className="mt-1 mb-4 text-plum-soft">Optional. One of the two of you is lovely.</p>
+          <PhotoPicker
+            onChange={setPhoto}
+            saved={saved?.photoId && keepPhoto ? `/api/media/${saved.photoId}` : undefined}
+            onRemoveSaved={() => setKeepPhoto(false)}
           />
-        </label>
-        {error && (
-          <p role="alert" className="font-medium text-pen">
-            {error}
-          </p>
-        )}
-        <div>
-          <button className="btn btn-main text-lg" disabled={saving || recording}>
-            {saving ? "Saving…" : recording ? "Finish recording first" : "Save my letter"}
-          </button>
-          {!saved && <p className="mt-3 text-plum-soft">Only you can see it until you share it.</p>}
-        </div>
-      </section>
+        </section>
+
+        <section className="flex flex-col gap-5">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-display text-2xl">Sign it</span>
+            <input
+              required
+              maxLength={LIMITS.name}
+              value={words.signature}
+              onChange={(e) => change({ signature: e.target.value })}
+              className="field"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="font-medium text-pen">
+              {error}
+            </p>
+          )}
+          <div>
+            <button className="btn btn-main text-lg" disabled={saving || recording}>
+              {saving ? "Saving…" : recording ? "Finish recording first" : "Save my letter"}
+            </button>
+            {!saved && <p className="mt-3 text-plum-soft">Only you can see it until you share it.</p>}
+          </div>
+        </section>
+      </div>
     </form>
   );
 }
