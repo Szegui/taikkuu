@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const db = getDb();
   const existing = await db.sql`SELECT id FROM users WHERE email = ${email}`;
   if (existing.length > 0) {
-    return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
+    return NextResponse.json({ error: "You already have a Taikkuu account with this email." }, { status: 409 });
   }
 
   const passwordHash = await hashPassword(password);

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -8,11 +9,13 @@ type Mode = "signup" | "login";
 export default function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [alreadyJoined, setAlreadyJoined] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setAlreadyJoined(false);
     setLoading(true);
 
     const form = new FormData(e.currentTarget);
@@ -33,6 +36,7 @@ export default function AuthForm({ mode }: { mode: Mode }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        setAlreadyJoined(mode === "signup" && res.status === 409);
         setError(data.error || "Something went wrong. Please try again.");
         setLoading(false);
         return;
@@ -84,7 +88,16 @@ export default function AuthForm({ mode }: { mode: Mode }) {
           <span className="text-base text-plum-soft">At least 8 characters.</span>
         )}
       </label>
-      {error && <p role="alert" className="font-medium text-pen">{error}</p>}
+      {error && (
+        <p role="alert" className="font-medium text-pen">
+          {error}{" "}
+          {alreadyJoined && (
+            <Link href="/login" className="link">
+              Log in instead
+            </Link>
+          )}
+        </p>
+      )}
       <button
         type="submit"
         disabled={loading}
